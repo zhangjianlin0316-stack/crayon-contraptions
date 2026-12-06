@@ -33,7 +33,11 @@
     beach:    { r: 0.5, density: 0.06, friction: 0.5, restitution: 0.5 },
     meatball: { r: 0.21, density: 1.6, friction: 0.8, restitution: 0.08 },
     steel:    { r: 0.2, density: 4.0, friction: 0.35, restitution: 0.25, metal: true },
-    egg:      { r: 0.19, density: 1.1, friction: 0.8, restitution: 0.05, fragile: 6.2 }
+    egg:      { r: 0.19, density: 1.1, friction: 0.8, restitution: 0.05, fragile: 6.2 },
+    puppy:    { r: 0.28, density: 1.0, friction: 0.72, restitution: 0.28 },
+    kitten:   { r: 0.22, density: 0.7, friction: 0.68, restitution: 0.32 },
+    chick:    { r: 0.18, density: 0.85, friction: 0.75, restitution: 0.22 },
+    bee:      { r: 0.14, density: 0.22, friction: 0.15, restitution: 0.05 }
   };
 
   /* ---------- geometry helpers (shared with the UI and the generator) ---------- */
@@ -128,7 +132,12 @@
       this.level = level;
       this.goal = level.goal || null;
       this.live = level.live || null;
-      this.world = new World({ gravity: Vec2(0, 10) });
+      const g0 = level.gravity || [0, 10];
+      this.world = new World({ gravity: Vec2(g0[0], g0[1]) });
+      this._zones = [];
+      this._portalList = [];
+      this._met = !(this.goal && this.goal.meet);
+      this._metT = this._met ? 0 : null;
       this.t = 0;
       this.running = false;
       this.won = false; this.wonT = 0; this.wonPart = null;
@@ -286,6 +295,7 @@
       if (this.live && this.live.fade) {
         for (const rec of this.strokes.slice()) if (this.t - rec.born > this.live.fade) { this.removeStroke(rec); this.emit('fade', {}); }
       }
+      this._applyZones();
       this._forces();
       for (const p of this.parts) { const T = PARTS[p.type]; if (T.update) T.update(this, p, DT); }
       this.world.step(DT, 8, 3);
@@ -301,9 +311,14 @@
       }
       this.quietT = moving ? 0 : this.quietT + DT;
       if (this.won || this.stalled) return;
-      const lim = this.live ? (this.live.time || 45) : 32;
+      const g = this.goal;
+      if (g && g.survive != null && this._met && this.t + 1e-9 >= (this._metT || 0) + g.survive) { this.win(null); return; }
+      const lim = this.level.timeout || (this.live ? (this.live.time || 45) : 32);
       const quietLim = this.live ? 3.5 : 1.5;
       if (this.t > lim) { this.fail(this.live ? 'time' : 'stopped'); return; }
+      /* A shield that has already stopped the danger looks "quiet". Holding
+         on is the point of a survive goal, so don't call that a stall. */
+      if (g && g.survive != null && this._met && this.t < (this._metT || 0) + g.survive) return;
       if (this.t > 1.2 && this.quietT > quietLim) {
         const g = this.goal;
         if (g && g.need && this.delivered >= g.need) this.win(null);
@@ -393,6 +408,48 @@
       const ua = fa.getUserData(), ub = fb.getUserData();
       if (ua && ua.onTouch) ua.onTouch(this, fb, sign, c);
       if (ub && ub.onTouch) ub.onTouch(this, fa, sign, c);
+      if (sign > 0) this._goals(fa, fb, ua, ub);
+    }
+
+    /* Meet / protect goals. Tags are explicit, so a ball bumping a crate
+       does not count, and hazards only hurt bodies marked protect. */
+    _goals(fa, fb, ua, ub) {
+      if (this.won || this.stalled) return;
+      const ba = fa.getBody(), bb = fb.getBody();
+      const hazA = ba.__hazard || (ua && ua.hazard), hazB = bb.__hazard || (ub && ub.hazard);
+      if ((hazA && bb.__protect) || (hazB && ba.__protect)) { this.fail('hurt'); return; }
+      const sharpA = ua && ua.sharp, sharpB = ub && ub.sharp;
+      if (sharpA && ub && ub.ball && !bb.__hazard) { this.fail('hurt'); return; }
+      if (sharpB && ua && ua.ball && !ba.__hazard) { this.fail('hurt'); return; }
+      const g = this.goal;
+      if (!g || !g.meet || this._met) return;
+      if (!ba.isDynamic() || !bb.isDynamic()) return;
+      const ta = ua && ua.tag, tb = ub && ub.tag;
+      if (!ta || !tb || ta === tb) return;
+      if (Array.isArray(g.meet) && !(g.meet.includes(ta) && g.meet.includes(tb))) return;
+      this._met = true;
+      this._metT = this.t;
+      const q = ba.getPosition();
+      this.emit('meet', { x: q.x, y: q.y });
+      if (g.survive == null) this.win(null);
+    }
+
+    /* Gravity pockets override a body's own scale (floaty included) by
+       multiplying: a -1 zone sends normal things up and yellow crayons down.
+       Leaving the pocket restores the scale the body was born with. */
+    _applyZones() {
+      if (!this._zones.length) return;
+      for (let b = this.world.getBodyList(); b; b = b.getNext()) {
+        if (!b.isDynamic()) continue;
+        if (b.__g0 == null) b.__g0 = b.getGravityScale();
+        const c = b.getWorldCenter();
+        let scale = b.__g0;
+        for (const z of this._zones) {
+          const d = z.def;
+          if (c.x >= d.x && c.x <= d.x + d.w && c.y >= d.y && c.y <= d.y + d.h) scale = b.__g0 * (d.scale == null ? 0 : d.scale);
+        }
+        if (b.getGravityScale() !== scale) b.setGravityScale(scale);
+      }
     }
 
     _preSolve(c) {
@@ -443,38 +500,56 @@
     return { L, t, a, cx: (x1 + x2) / 2 + nx * t / 2, cy: (y1 + y2) / 2 + ny * t / 2 };
   }
 
+  function wantsProtect(sim, d) {
+    if (d.protect) return true;
+    const g = sim.goal && sim.goal.protect;
+    if (!g || !d.tag) return false;
+    if (g === true) return true;
+    return Array.isArray(g) ? g.includes(d.tag) : g === d.tag;
+  }
+
   const PARTS = {};
 
   PARTS.plank = {
     build(sim, p, d) {
       const g = plankGeo(d);
-      const b = statBody(sim, g.cx, g.cy, g.a);
-      b.createFixture(new Box(g.L / 2, g.t / 2), { friction: d.friction != null ? d.friction : 0.5, restitution: 0.05, userData: ud(p, 'solid', { mat: d.style === 'metal' ? 'metal' : 'wood' }) });
+      const b = sim.world.createBody({ type: d.move ? 'kinematic' : 'static', position: Vec2(g.cx, g.cy), angle: g.a });
+      const mat = d.style === 'metal' ? 'metal' : d.style === 'ice' ? 'ice' : 'wood';
+      b.createFixture(new Box(g.L / 2, g.t / 2), { friction: d.friction != null ? d.friction : 0.5, restitution: 0.05, userData: ud(p, 'solid', { mat }) });
       p.bodies.push(b); p.g = g;
-    }
+    },
+    update(sim, p) { if (p.def.move) sway(sim, p, p.bodies[0]); }
   };
 
   PARTS.block = {
     build(sim, p, d) {
-      const b = statBody(sim, d.x + d.w / 2, d.y + d.h / 2, 0);
-      b.createFixture(new Box(d.w / 2, d.h / 2), { friction: 0.55, restitution: 0.05, userData: ud(p, 'solid', { mat: 'wood' }) });
+      const b = sim.world.createBody({ type: d.move ? 'kinematic' : 'static', position: Vec2(d.x + d.w / 2, d.y + d.h / 2), angle: 0 });
+      b.createFixture(new Box(d.w / 2, d.h / 2), { friction: d.friction != null ? d.friction : 0.55, restitution: 0.05, userData: ud(p, 'solid', { mat: d.style === 'ice' ? 'ice' : 'wood' }) });
       p.bodies.push(b);
-    }
+    },
+    update(sim, p) { if (p.def.move) sway(sim, p, p.bodies[0]); }
   };
 
   PARTS.ball = {
     build(sim, p, d) {
-      const s = BALLS[d.style || 'rubber'];
+      const s = BALLS[d.style || 'rubber'] || BALLS.rubber;
       const r = d.r || s.r;
-      const b = sim.world.createBody({ type: d.hold ? 'static' : 'dynamic', position: Vec2(d.x, d.y), angle: d.angle || 0, bullet: true, angularDamping: 0.4, linearDamping: 0.01 });
+      const bee = (d.style || '') === 'bee';
+      const b = sim.world.createBody({ type: d.hold ? 'static' : 'dynamic', position: Vec2(d.x, d.y), angle: d.angle || 0, bullet: true, angularDamping: 0.4, linearDamping: d.damp != null ? d.damp : (bee ? 0.08 : 0.01) });
+      const extra = { mat: (s.metal || d.metal) ? 'metal' : 'ball', ball: d.style || 'rubber' };
+      if (d.tag) extra.tag = d.tag;
       b.createFixture(new Circle(r), {
         density: d.density != null ? d.density : s.density, friction: s.friction,
         restitution: d.restitution != null ? d.restitution : s.restitution,
-        userData: ud(p, 'solid', { mat: s.metal ? 'metal' : 'ball', ball: d.style || 'rubber' })
+        userData: ud(p, 'solid', extra)
       });
       if (d.v) b.setLinearVelocity(Vec2(d.v[0], d.v[1]));
-      if (s.metal) b.__metal = true;
-      if (s.fragile) b.__fragile = s.fragile;
+      if (d.gravity != null) b.setGravityScale(d.gravity);
+      else if (bee) b.setGravityScale(0);
+      if (s.metal || d.metal) b.__metal = true;
+      if (s.fragile && d.fragile !== false) b.__fragile = s.fragile;
+      if (d.hazard || bee) b.__hazard = true;
+      if (wantsProtect(sim, d)) b.__protect = true;
       b.__part = p;
       p.r = r; p.bodies.push(b); p.st.held = !!d.hold;
     },
@@ -504,7 +579,7 @@
   PARTS.crate = {
     build(sim, p, d) {
       const b = sim.world.createBody({ type: 'dynamic', position: Vec2(d.x, d.y), angle: d.angle || 0 });
-      b.createFixture(new Box(d.w / 2, d.h / 2), { density: d.density || 0.8, friction: 0.6, restitution: 0.05, userData: ud(p, 'solid', { mat: 'wood' }) });
+      b.createFixture(new Box(d.w / 2, d.h / 2), { density: d.density || 0.8, friction: d.friction != null ? d.friction : 0.6, restitution: 0.05, userData: ud(p, 'solid', { mat: 'wood' }) });
       p.bodies.push(b);
     }
   };
@@ -631,7 +706,7 @@
     build(sim, p, d) {
       const w = d.w || 1.3, h = d.h || 0.8, th = 0.1;
       const hl = d.back === 'left' ? (d.backH || 1.6) : h, hr = d.back === 'right' ? (d.backH || 1.6) : h;
-      const b = sim.world.createBody({ type: d.move ? 'kinematic' : 'static', position: Vec2(d.x, d.y) });
+      const b = sim.world.createBody({ type: d.move ? 'kinematic' : 'static', position: Vec2(d.x, d.y), angle: d.angle || 0 });
       const u = ud(p, 'solid', { mat: 'wood' });
       b.createFixture(new Box(w / 2, th / 2, Vec2(0, -th / 2), 0), { friction: 0.8, userData: u });
       b.createFixture(new Box(th / 2, hl / 2, Vec2(-w / 2 + th / 2, -hl / 2), 0), { friction: 0.5, userData: u });
@@ -642,6 +717,7 @@
         userData: ud(p, 'sensor', {
           onTouch(sim2, other, s) {
             if (!isMover(other)) return;
+            if (other.getBody().__hazard) return;
             const ou = other.getUserData() || {};
             const acc = d.accept || 'ball';
             if (acc !== 'any' && (acc === 'ball' ? !ou.ball : ou.ball !== acc)) return;
@@ -673,7 +749,7 @@
         isSensor: true,
         userData: ud(p, 'sensor', {
           onTouch(sim2, other, s) {
-            if (s > 0 && !p.st.popped && isMover(other)) {
+            if (s > 0 && !p.st.popped && isMover(other) && !other.getBody().__hazard) {
               p.st.popped = true; p.st.popT = sim2.t;
               sim2.emit('pop', { x: d.x, y: d.y });
               sim2.later(() => b.setActive(false));
@@ -866,7 +942,9 @@
       }
       p.st.n++; p.st.next += d.every || 2.5; p.st.dropT = sim.t;
       sim.spawned++;
-      sim.later(() => sim.addPart({ type: 'ball', style: d.style || (d.kind === 'hen' ? 'egg' : 'rubber'), x, y, v, spawned: true }));
+      const spawned = { type: 'ball', style: d.style || (d.kind === 'hen' ? 'egg' : 'rubber'), x, y, v, spawned: true };
+      for (const k of ['gravity', 'hazard', 'tag', 'protect', 'metal', 'face', 'r', 'density', 'damp', 'restitution', 'fragile']) if (d[k] != null) spawned[k] = d[k];
+      sim.later(() => sim.addPart(spawned));
       sim.emit(d.kind === 'hen' ? 'cluck' : d.kind === 'cannon' ? 'boom' : 'plop', { x, y });
     }
   };
@@ -880,8 +958,11 @@
         userData: ud(p, 'sensor', {
           onTouch(sim2, other, s) {
             if (s <= 0 || !isMover(other)) return;
+            const body = other.getBody();
+            if (body.__protect) { sim2.fail('hurt'); return; }
+            if (body.__hazard) return;
             const ou = other.getUserData() || {};
-            if (ou.ball) sim2.lose(other.getBody(), ou.ball === 'egg' ? 'splat' : 'sizzle');
+            if (ou.ball) sim2.lose(body, ou.ball === 'egg' ? 'splat' : 'sizzle');
             else if (ou.part && ou.part.type === 'car') { sim2.emit('sizzle', { x: other.getBody().getPosition().x, y: d.y }); sim2.fail('car'); }
           }
         })
@@ -898,7 +979,7 @@
         isSensor: true,
         userData: ud(p, 'sensor', {
           onTouch(sim2, other, s) {
-            if (s <= 0 || p.st.got || !isMover(other) || !(other.getUserData() || {}).ball) return;
+            if (s <= 0 || p.st.got || !isMover(other) || other.getBody().__hazard || !(other.getUserData() || {}).ball) return;
             p.st.got = true; p.st.gotT = sim2.t; sim2.starsGot++;
             sim2.emit('star', { x: d.x, y: d.y, n: sim2.starsGot });
             const g = sim2.goal;
@@ -918,7 +999,7 @@
         isSensor: true,
         userData: ud(p, 'sensor', {
           onTouch(sim2, other, s) {
-            if (s <= 0 || !isMover(other)) return;
+            if (s <= 0 || !isMover(other) || other.getBody().__hazard) return;
             const ou = other.getUserData() || {};
             if (ou.ball || (ou.part && ou.part.type === 'car')) { p.st.gotT = sim2.t; sim2.emit('flag', { x: d.x, y: d.y }); sim2.win(p); }
           }
@@ -942,6 +1023,8 @@
             if (s <= 0 || p.st.dead) return;
             const ob = other.getBody();
             if (!ob.isDynamic()) return;
+            if (d.stomp && ob.__protect) { sim2.fail('hurt'); return; }
+            if (ob.__hazard) return;
             const ou = other.getUserData() || {};
             if (d.hitBy === 'ball' && !ou.ball) return;
             const v = ob.getLinearVelocity(), bv = b.getLinearVelocity();
@@ -968,6 +1051,106 @@
           if (geom.nearest(c, sim.strokeWorldPts(rec))[2] < reach) { sim.removeStroke(rec); p.st.chompT = sim.t; sim.emit('chomp', { x: q.x, y: q.y }); }
         }
       }
+    }
+  };
+
+  /* Gravity pocket. scale multiplies the body's own gravityScale. */
+  PARTS['grav-zone'] = {
+    build(sim, p, d) { sim._zones.push(p); }
+  };
+
+  /* Button fires this part to turn the whole room upside down. */
+  PARTS['grav-flip'] = {
+    trigger(sim, p) {
+      const g = sim.world.getGravity();
+      sim.world.setGravity(Vec2(-g.x, -g.y));
+      p.st.n = (p.st.n || 0) + 1;
+      p.st.on = true; p.st.onT = sim.t;
+      sim.flipped = (p.st.n % 2) === 1;
+      sim.emit('flip', { x: p.def.x == null ? 8 : p.def.x, y: p.def.y == null ? 1.2 : p.def.y });
+    }
+  };
+
+  /* Spikes. sharp: any ball that touches them loses the level. */
+  PARTS.hazard = {
+    build(sim, p, d) {
+      const b = statBody(sim, d.x + d.w / 2, d.y + d.h / 2, 0);
+      b.createFixture(new Box(d.w / 2, d.h / 2), {
+        isSensor: true,
+        userData: ud(p, 'sensor', { hazard: true, sharp: d.sharp !== false })
+      });
+      p.bodies.push(b);
+    }
+  };
+
+  const PORTAL_DIRS = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] };
+  function bodyRadius(b) {
+    let r = 0.2;
+    for (let f = b.getFixtureList(); f; f = f.getNext()) {
+      const s = f.getShape();
+      if (!s) continue;
+      if (s.getType() === 'circle') r = Math.max(r, s.m_radius || 0);
+      else if (s.m_vertices) for (const v of s.m_vertices) r = Math.max(r, Math.hypot(v.x, v.y));
+    }
+    return r;
+  }
+  function portalOther(sim, p) {
+    for (const q of sim._portalList) if (q !== p && q.def.pair === p.def.pair) return q;
+    return null;
+  }
+  /* Paired rings. Dynamic bodies (not crayon strokes) exit the other ring
+     along its arrow. Deferred with later() because Planck forbids moving
+     a body inside the contact callback. */
+  PARTS.portal = {
+    build(sim, p, d) {
+      const r = d.r || 0.48;
+      const b = statBody(sim, d.x, d.y, 0);
+      b.createFixture(new Circle(r), {
+        isSensor: true,
+        userData: ud(p, 'sensor', {
+          onTouch(sim2, other, s) {
+            if (s <= 0) return;
+            const body = other.getBody();
+            if (!body.isDynamic() || body.__gone) return;
+            const ou = other.getUserData() || {};
+            if (ou.stroke || ou.crayon) return;
+            const dest = portalOther(sim2, p);
+            if (!dest) return;
+            const group = body.__car ? body.__car.bodies.filter(bb => bb.isDynamic()) : [body];
+            if (group.some(bb => bb.__portaling || (bb.__portalCD || 0) > sim2.t)) return;
+            for (const bb of group) bb.__portaling = true;
+            const n = PORTAL_DIRS[dest.def.dir || 'right'] || PORTAL_DIRS.right;
+            const rad = bodyRadius(body);
+            const q = body.getPosition();
+            const ex = dest.def.x + n[0] * ((dest.def.r || 0.48) + rad + 0.2);
+            const ey = dest.def.y + n[1] * ((dest.def.r || 0.48) + rad + 0.2);
+            const dx = ex - q.x, dy = ey - q.y;
+            const v = body.getLinearVelocity();
+            let sped = Math.hypot(v.x, v.y);
+            if (sped < 1.4) sped = 1.4;
+            if (sped > 11) sped = 11;
+            sim2.later(() => {
+              if (body.__gone) { for (const bb of group) bb.__portaling = false; return; }
+              for (const bb of group) {
+                const pos = bb.getPosition();
+                bb.setTransform(Vec2(pos.x + dx, pos.y + dy), bb.getAngle());
+                bb.setLinearVelocity(Vec2(n[0] * sped, n[1] * sped));
+                bb.setAwake(true);
+                bb.__portaling = false;
+                bb.__portalCD = sim2.t + 0.28;
+              }
+              sim2.emit('whoosh', { x: ex, y: ey });
+            });
+          }
+        })
+      });
+      p.bodies.push(b); p.r = r;
+      if (d.color == null) {
+        sim._portalHue = sim._portalHue || {};
+        if (sim._portalHue[d.pair] == null) sim._portalHue[d.pair] = Object.keys(sim._portalHue).length % 6;
+        p.hue = sim._portalHue[d.pair];
+      } else p.hue = d.color;
+      sim._portalList.push(p);
     }
   };
 

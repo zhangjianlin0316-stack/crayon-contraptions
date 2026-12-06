@@ -5,8 +5,8 @@ const ALL = ['solid', 'loose', 'bouncy', 'floaty', 'hinge', 'zoom', 'magnet'];
 
 module.exports = [
   {
-    name: 'The Playroom', paper: 'graph', crayon: 'solid',
-    intro: 'The blue crayon draws lines that stay put: ramps, bridges, catchers.',
+    name: '游戏室', paper: 'graph', crayon: 'solid',
+    intro: '蓝色蜡笔画出的线会停在原地：斜坡、桥、接球的篮子。',
     levels: [
       { hand: 'first-scribble' },
       { arch: 'ramp', diff: 0.1, name: 'Down the Slide', crayons: ['solid'] },
@@ -21,8 +21,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Heavy Homework', paper: 'ruled', crayon: 'loose',
-    intro: 'The orange crayon draws heavy things. They hang still while you draw and fall the moment you press GO.',
+    name: '沉重作业', paper: 'ruled', crayon: 'loose',
+    intro: '橙色蜡笔画出很重的东西。你画的时候它们悬着不动，一按「开始」就会掉下来。',
     levels: [
       { hand: 'heavy-crayon' },
       { arch: 'heavySeesaw', diff: 0.2, name: 'Plonk!', crayons: ['loose'] },
@@ -37,8 +37,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Boing Boing', paper: 'dots', crayon: 'bouncy',
-    intro: 'The green crayon is pure rubber. Anything that lands on it springs right back up.',
+    name: '蹦蹦跳', paper: 'dots', crayon: 'bouncy',
+    intro: '绿色蜡笔是纯橡胶。落在上面的东西会立刻弹回去。',
     levels: [
       { arch: 'bounceOver', diff: 0.1, name: 'First Bounce', crayons: ['bouncy'] },
       { arch: 'bounceBack', diff: 0.2, name: 'Bat It Back', crayons: ['bouncy'] },
@@ -53,8 +53,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Up and Away', paper: 'sky', crayon: 'floaty',
-    intro: 'The yellow crayon draws things lighter than air. At GO they float up and slide along anything above them.',
+    name: '向上飘', paper: 'sky', crayon: 'floaty',
+    intro: '黄色蜡笔画出比空气还轻的东西。一按「开始」，它们向上飘，并沿着头顶的东西滑动。',
     levels: [
       { arch: 'floatyButton', diff: 0.1, what: 'lamp', name: 'Float Up', crayons: ['floaty'] },
       { arch: 'floatyButton', diff: 0.2, what: 'trap', name: 'Lift the Latch', crayons: ['floaty'] },
@@ -69,8 +69,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Quick Draw', paper: 'kraft', crayon: 'live',
-    intro: 'These machines start on their own. Draw while they run! The floor is lava, lines fade, and your crayon refills.',
+    name: '快手画', paper: 'kraft', crayon: 'live',
+    intro: '这些机关会自己启动。边跑边画！地面是岩浆，线条会消失，蜡笔会慢慢补回来。',
     levels: [
       { arch: 'liveRain', diff: 0.1, name: 'Rainy Day', crayons: ['solid'] },
       { arch: 'liveCar', diff: 0.2, pits: 2, name: 'Bridge Builder', crayons: ['solid'] },
@@ -85,8 +85,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Swing Time', paper: 'legal', crayon: 'hinge',
-    intro: 'The purple crayon is pinned where you start it. At GO it swings like a pendulum, a hammer or a drawbridge.',
+    name: '摇摆时刻', paper: 'legal', crayon: 'hinge',
+    intro: '紫色蜡笔从你起笔的地方钉住。一按「开始」，它像钟摆、锤子或吊桥一样摆动。',
     levels: [
       { arch: 'hingeHammer', diff: 0.1, name: 'Knock Knock', crayons: ['hinge'] },
       { arch: 'bridge', kind: 'hinge', diff: 0.2, name: 'Drawbridge', crayons: ['hinge'] },
@@ -101,8 +101,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Zoom Zoom', paper: 'pink', crayon: 'zoom',
-    intro: 'The red crayon is a booster. It shoves things along it in the direction you drew it, even uphill.',
+    name: '加速冲', paper: 'pink', crayon: 'zoom',
+    intro: '红色蜡笔是加速器。它会顺着你画的方向把东西推走，上坡也行。',
     levels: [
       { arch: 'zoomUphill', diff: 0.1, name: 'Uphill Rocket', crayons: ['zoom'] },
       { arch: 'zoomJump', diff: 0.2, name: 'Turbo Car', crayons: ['zoom'] },
@@ -117,8 +117,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Magnet Lab', paper: 'blueprint', crayon: 'magnet',
-    intro: 'The black crayon is a magnet. It does not touch anything, but it pulls steel balls toward it from far away.',
+    name: '磁铁实验室', paper: 'blueprint', crayon: 'magnet',
+    intro: '黑色蜡笔是磁铁。它不会碰到任何东西，但会从远处把钢球吸过来。',
     levels: [
       { arch: 'magnetBasket', diff: 0.1, name: 'Attraction', crayons: ['magnet'] },
       { arch: 'magnetCurve', diff: 0.2, name: 'Curveball', crayons: ['magnet'] },
@@ -133,8 +133,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Chaos Factory', paper: 'newsprint', crayon: 'mix',
-    intro: 'Live machines, mixed crayons. Switch crayons on the fly with the keys 1 to 7.',
+    name: '混乱工厂', paper: 'newsprint', crayon: 'mix',
+    intro: '即时机关，蜡笔混着用。用数字键 1 到 7 随时切换蜡笔。',
     levels: [
       { arch: 'liveRain', diff: 0.3, name: 'Bouncing Rain', crayons: ['bouncy', 'zoom'], kinds: ['bouncy', 'zoom'] },
       { arch: 'liveCar', diff: 0.4, pits: 3, name: 'Nitro Run', crayons: ['zoom', 'solid'], kinds: ['zoom', 'solid'] },
@@ -149,8 +149,8 @@ module.exports = [
     ]
   },
   {
-    name: 'Grand Finale', paper: 'party', crayon: 'all',
-    intro: 'Every crayon in the box, on every level. There is always more than one way.',
+    name: '大结局', paper: 'party', crayon: 'all',
+    intro: '每一关都能用整盒蜡笔。通关的办法永远不止一种。',
     levels: [
       { arch: 'dominoRamp', diff: 0.9, name: 'Chain Reaction', crayons: ALL },
       { arch: 'heavySeesaw', diff: 0.9, name: 'Catapult', crayons: ALL },
@@ -163,5 +163,45 @@ module.exports = [
       { arch: 'liveCar', diff: 0.9, pits: 3, name: 'Last Lap', crayons: ['solid', 'zoom', 'bouncy'], kinds: ['solid', 'zoom'] },
       { arch: 'boss10', boss: true, name: 'The Crayon Dragon', crayons: ['solid', 'bouncy', 'zoom'] }
     ]
+  },
+  {
+    name: '风之岛', paper: 'sky', crayon: 'wind',
+    intro: '海边的风看得见。轻的东西会飞，你可以用线给风指路，也可以用线把风挡住。',
+    levels: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110].map((n, i) => ({
+      hand: 'wind-' + n, name: ['第一阵风', '挡风的墙', '把风拐个弯', '两盏风车', '跳跳云', '风铃船', '轻与重', '追气球', '风中接球', '风暴巨鸟'][i],
+      boss: i === 9
+    }))
+  },
+  {
+    name: '积木工坊', paper: 'newsprint', crayon: 'crate',
+    intro: '木箱可以推，传送带会自己转，冰面几乎不减速。把缺的那一块补上。',
+    levels: [111, 112, 113, 114, 115, 116, 117, 118, 119, 120].map((n, i) => ({
+      hand: 'crate-' + n, name: ['推一下', '传送带上班', '溜冰场', '箱子过河', '压下去', '货物滑梯', '上下班的地板', '冰上多米诺', '三道工序', '装箱工头'][i],
+      boss: i === 9
+    }))
+  },
+  {
+    name: '动物救援', paper: 'meadow', crayon: 'paw',
+    intro: '让小狗和小猫碰在一起，或者帮它们挡住蜜蜂。没守住也没关系，马上再护一次。',
+    levels: [121, 122, 123, 124, 125, 126, 127, 128, 129, 130].map((n, i) => ({
+      hand: 'paw-' + n, name: ['碰一碰', '回家吃饭', '小鸡过河', '小心蜂巢', '封住源头', '两只都要', '先见面，再躲雨', '温柔接蛋', '磁铁牵线', '大灰狼'][i],
+      boss: i === 9
+    }))
+  },
+  {
+    name: '太空漫步', paper: 'starlight', crayon: 'moon',
+    intro: '有的房间很轻，有的地方会往上掉。先看清球会往哪边落，再画线。',
+    levels: [131, 132, 133, 134, 135, 136, 137, 138, 139, 140].map((n, i) => ({
+      hand: 'moon-' + n, name: ['轻轻一跳', '别跳过头', '三座小岛', '失重走廊', '谁在往上掉', '太空驿站', '翻转开关', '再翻一次', '轨道加速', '月亮巨蟹'][i],
+      boss: i === 9
+    }))
+  },
+  {
+    name: '彩虹传送门', paper: 'lilac', crayon: 'door',
+    intro: '相同颜色的门是一对。钻进去，会从另一扇门的箭头方向出来。',
+    levels: [141, 142, 143, 144, 145, 146, 147, 148, 149, 150].map((n, i) => ({
+      hand: 'door-' + n, name: ['钻过去', '朝上看', '箱子快递', '隔墙打招呼', '风把门', '车过彩虹', '上下对调', '把刺传到别处', '三门迷宫', '彩虹巨龙'][i],
+      boss: i === 9
+    }))
   }
 ];

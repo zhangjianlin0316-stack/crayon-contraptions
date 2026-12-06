@@ -30,7 +30,10 @@
     pink: { bg: '#FBE2E8', tooth: 0.1 },
     blueprint: { bg: '#E3ECF6', tooth: 0.06 },
     newsprint: { bg: '#ECEAE3', tooth: 0.09 },
-    party: { bg: '#FFF8EE', tooth: 0.06 }
+    party: { bg: '#FFF8EE', tooth: 0.06 },
+    meadow: { bg: '#E7F6D4', tooth: 0.08 },
+    starlight: { bg: '#E4E7F8', tooth: 0.06 },
+    lilac: { bg: '#F6ECFB', tooth: 0.07 }
   };
   function paper(g, kind) {
     const c = g.ctx, P = PAPERS[kind] || PAPERS.graph;
@@ -80,6 +83,27 @@
         const grd = c.createLinearGradient(0, 0, 0, FLOOR);
         grd.addColorStop(0, 'rgba(120, 180, 230, 0.18)'); grd.addColorStop(1, 'rgba(255, 255, 255, 0)');
         c.fillStyle = grd; c.fillRect(0, 0, 1600, FLOOR);
+        break;
+      }
+      case 'meadow': {
+        c.strokeStyle = 'rgba(70, 140, 60, 0.28)'; c.lineWidth = 2;
+        for (let x = 20; x < 1600; x += 28) { c.beginPath(); c.moveTo(x, FLOOR - 8); c.quadraticCurveTo(x + 6, FLOOR - 28, x + 2, FLOOR - 46); c.stroke(); }
+        break;
+      }
+      case 'starlight': {
+        const grd = c.createLinearGradient(0, 0, 0, FLOOR);
+        grd.addColorStop(0, 'rgba(90, 110, 190, 0.16)'); grd.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        c.fillStyle = grd; c.fillRect(0, 0, 1600, FLOOR);
+        c.fillStyle = 'rgba(70, 80, 140, 0.45)';
+        const r = rng(3);
+        for (let i = 0; i < 70; i++) { const x = r() * 1600, y = r() * (FLOOR - 40), s = 1.2 + r() * 1.8; c.fillRect(x, y, s, s); }
+        break;
+      }
+      case 'lilac': {
+        const cols = ['#E23B34', '#F6C421', '#3FA34D', '#2E6BD6', '#7A4FC0'];
+        c.globalAlpha = 0.18;
+        for (let i = 0; i < 18; i++) { c.strokeStyle = cols[i % cols.length]; c.lineWidth = 8; c.beginPath(); c.arc(80 + i * 90, -40, 220, 0.3, 1.3); c.stroke(); }
+        c.globalAlpha = 1;
         break;
       }
     }
@@ -144,22 +168,39 @@
 
   const R = {};
 
+  function iceRect(g, x, y, w, h, seed) {
+    g.cr.shape(shapes.rect(x, y, w, h), { fill: '#D5F2FF', stroke: '#6AA4C8', w: 3, gap: 5.5, angle: 0.6, seed });
+    if (w > 30) g.cr.line([[x + 8, y + h * 0.42], [x + w * 0.4, y + h * 0.32], [x + w - 12, y + h * 0.48]], { color: '#F5FCFF', w: 3, seed: seed + 1 });
+  }
+  function plankDraw(g, p) {
+    withBody(g, p.bodies[0], () => {
+      const L = p.g.L * S, t = p.g.t * S;
+      if (p.def.style === 'ice') iceRect(g, -L / 2, -t / 2, L, t, 4);
+      else if (p.def.style === 'metal') g.cr.shape(shapes.rect(-L / 2, -t / 2, L, t), { fill: PAL.silver, stroke: PAL.graphite, w: 3, seed: 4 });
+      else woodPlank(g, -L / 2, -t / 2, L, t, (p.def.x1 * 7) | 0);
+    });
+  }
   R.plank = {
-    stat(g, p) {
-      withBody(g, p.bodies[0], () => {
-        const L = p.g.L * S, t = p.g.t * S;
-        if (p.def.style === 'metal') g.cr.shape(shapes.rect(-L / 2, -t / 2, L, t), { fill: PAL.silver, stroke: PAL.graphite, w: 3, seed: 4 });
-        else woodPlank(g, -L / 2, -t / 2, L, t, (p.def.x1 * 7) | 0);
-      });
-    }
+    stat(g, p) { if (!p.def.move) plankDraw(g, p); },
+    live(g, p) { if (p.def.move) plankDraw(g, p); }
   };
 
+  function blockDraw(g, d, x, y, w, h, seed) {
+    if (d.style === 'ice') iceRect(g, x, y, w, h, seed);
+    else if (d.style === 'books') books(g, x, y, w, h, seed);
+    else if (d.style === 'box') cardboard(g, x, y, w, h, d.text, seed);
+    else woodPlank(g, x, y, w, h, seed);
+  }
   R.block = {
     stat(g, p) {
-      const d = p.def, x = d.x * S, y = d.y * S, w = d.w * S, h = d.h * S, seed = (d.x * 13 + d.y * 7) | 0;
-      if (d.style === 'books') books(g, x, y, w, h, seed);
-      else if (d.style === 'box') cardboard(g, x, y, w, h, d.text, seed);
-      else woodPlank(g, x, y, w, h, seed);
+      if (p.def.move) return;
+      const d = p.def;
+      blockDraw(g, d, d.x * S, d.y * S, d.w * S, d.h * S, (d.x * 13 + d.y * 7) | 0);
+    },
+    live(g, p) {
+      if (!p.def.move) return;
+      const d = p.def, w = d.w * S, h = d.h * S;
+      withBody(g, p.bodies[0], () => blockDraw(g, d, -w / 2, -h / 2, w, h, (d.x * 13) | 0));
     }
   };
 
@@ -216,6 +257,37 @@
         for (const [hx, hy, col] of [[-0.35, -0.2, PAL.darkbrown], [0.3, 0.25, PAL.darkbrown], [0.1, -0.45, PAL.green], [-0.2, 0.4, PAL.green]]) cr.line([[hx * r, hy * r]], { w: 4, color: col, wob: 0 });
         break;
       }
+      case 'puppy':
+        cr.shape(shapes.ellipse(-r * 0.72, -r * 0.15, r * 0.38, r * 0.55, 12), { fill: '#E7A15A', stroke: '#8A4E22', w: 2.4, seed });
+        cr.shape(shapes.ellipse(r * 0.72, -r * 0.15, r * 0.38, r * 0.55, 12), { fill: '#E7A15A', stroke: '#8A4E22', w: 2.4, seed: seed + 1 });
+        cr.shape(shapes.circle(0, 0, r), { fill: '#F0B56A', stroke: '#8A4E22', w: 3, gap: 4, seed });
+        dot(g, -r * 0.32, -r * 0.12, r * 0.16, PAL.graphite); dot(g, r * 0.32, -r * 0.12, r * 0.16, PAL.graphite);
+        cr.shape(shapes.ellipse(0, r * 0.28, r * 0.22, r * 0.16, 10), { fill: '#7A3E2A', stroke: '#5A2A1C', w: 2, seed: seed + 2 });
+        cr.line([[-r * 0.2, r * 0.48], [0, r * 0.62], [r * 0.22, r * 0.46]], { color: '#5A2A1C', w: 2.4, seed: seed + 3 });
+        break;
+      case 'kitten':
+        cr.shape([[-r * 0.7, -r * 0.35], [-r * 0.85, -r * 1.15], [-r * 0.2, -r * 0.55]], { fill: '#F4F0EA', stroke: '#8A8078', w: 2.4, seed });
+        cr.shape([[r * 0.7, -r * 0.35], [r * 0.85, -r * 1.15], [r * 0.2, -r * 0.55]], { fill: '#F4F0EA', stroke: '#8A8078', w: 2.4, seed: seed + 1 });
+        cr.shape(shapes.circle(0, 0, r), { fill: '#FFF8F2', stroke: '#8A8078', w: 3, gap: 4, seed });
+        dot(g, -r * 0.3, -r * 0.08, r * 0.14, PAL.graphite); dot(g, r * 0.3, -r * 0.08, r * 0.14, PAL.graphite);
+        cr.shape(shapes.circle(0, r * 0.22, r * 0.1, 8), { fill: PAL.pink, stroke: '#C46A8A', w: 1.6, seed: seed + 2 });
+        for (const s of [-1, 1]) { cr.line([[s * r * 0.2, r * 0.22], [s * r * 0.85, r * 0.08]], { color: '#8A8078', w: 1.6, seed: seed + 4 }); cr.line([[s * r * 0.2, r * 0.32], [s * r * 0.8, r * 0.36]], { color: '#8A8078', w: 1.6, seed: seed + 5 }); }
+        break;
+      case 'chick':
+        cr.shape(shapes.circle(0, 0, r), { fill: '#FFE56A', stroke: '#E0A020', w: 3, gap: 4, seed });
+        cr.shape([[-r * 0.18, -r * 0.72], [0, -r * 1.15], [r * 0.18, -r * 0.72]], { fill: PAL.red, stroke: PAL.darkred, w: 2, seed: seed + 1 });
+        dot(g, -r * 0.28, -r * 0.1, r * 0.14, PAL.graphite); dot(g, r * 0.28, -r * 0.1, r * 0.14, PAL.graphite);
+        cr.shape([[-r * 0.22, r * 0.2], [r * 0.22, r * 0.2], [0, r * 0.48]], { fill: PAL.orange, stroke: '#C46A10', w: 2, seed: seed + 2 });
+        break;
+      case 'bee': {
+        cr.shape(shapes.ellipse(-r * 0.85, -r * 0.35, r * 0.7, r * 0.38, 10), { fill: '#F4FBFF', stroke: '#9BB8D0', w: 1.6, seed, wash: 0.4 });
+        cr.shape(shapes.ellipse(r * 0.7, -r * 0.4, r * 0.62, r * 0.34, 10), { fill: '#F4FBFF', stroke: '#9BB8D0', w: 1.6, seed: seed + 1, wash: 0.4 });
+        cr.shape(shapes.ellipse(0, 0, r * 0.7, r, 14), { fill: '#F6C421', stroke: '#8A6A10', w: 2.4, seed });
+        for (const yy of [-0.35, 0.05, 0.45]) cr.line([[-r * 0.62, yy * r], [r * 0.62, yy * r]], { color: '#2A2A30', w: Math.max(2, r * 0.18), seed: seed + yy });
+        dot(g, r * 0.15, -r * 0.15, r * 0.12, PAL.graphite);
+        cr.line([[-r * 0.1, r * 0.9], [0, r * 1.25]], { color: '#2A2A30', w: 2, seed: seed + 3 });
+        break;
+      }
       default: // rubber
         cr.shape(shapes.circle(0, 0, r), { fill: PAL.red, stroke: PAL.darkred, w: 3.2, gap: 4.4, seed });
         cr.shape(star(0, 0, r * 0.5), { fill: PAL.yellow, stroke: PAL.gold, w: 2, gap: 3, seed: seed + 4, wob: 0.5 });
@@ -231,8 +303,9 @@
         g.cr.shape(shapes.rect(px - 4, py - 16, 8, 26), { fill: PAL.tan, stroke: PAL.darkbrown, w: 2.2, seed: 3 });
         dot(g, px, py - 16, 9, PAL.red);
       }
-      withBody(g, b, () => ballArt(g, st, r, (p.def.x * 10) | 0));
-      if (st !== 'bowling' && st !== 'meatball' && st !== 'egg') g.cr.line(shapes.arc(q.x * S, q.y * S, r * 0.64, 3.5, 4.5, 6), { color: PAL.paper, w: Math.max(2.5, r * 0.14), alpha: 0.85, seed: 2 });
+      const look = p.def.face || st;
+      withBody(g, b, () => ballArt(g, look, r, (p.def.x * 10) | 0));
+      if (!['bowling', 'meatball', 'egg', 'puppy', 'kitten', 'chick', 'bee'].includes(look)) g.cr.line(shapes.arc(q.x * S, q.y * S, r * 0.64, 3.5, 4.5, 6), { color: PAL.paper, w: Math.max(2.5, r * 0.14), alpha: 0.85, seed: 2 });
     }
   };
 
@@ -355,10 +428,10 @@
   };
 
   R.cup = {
-    stat(g, p) { if (!p.def.move) cupArt(g, p, p.def.x * S, p.def.y * S); },
+    stat(g, p) { if (!p.def.move && !p.def.angle) cupArt(g, p, p.def.x * S, p.def.y * S); },
     live(g, p, sim) {
       const d = p.def;
-      if (d.move) { const q = p.bodies[0].getPosition(); cupArt(g, p, q.x * S, q.y * S); }
+      if (d.move || d.angle) withBody(g, p.bodies[0], () => cupArt(g, p, 0, 0));
       if (p.st.gotT != null && sim.t - p.st.gotT < 0.6) {
         const q = p.bodies[0].getPosition(), k = (sim.t - p.st.gotT) / 0.6;
         for (let i = 0; i < 7; i++) {
@@ -672,6 +745,12 @@
         for (const [bx, by, br] of bumps) for (let i = 0; i <= 6; i++) { const a = Math.PI + i / 6 * Math.PI; out.push([x + (bx + Math.cos(a) * br) * s, y + (by + Math.sin(a) * br) * s]); }
         out.push([x + 80 * s, y + 24 * s], [x - 80 * s, y + 26 * s]);
         cr.line(out, { color: PAL.sky, w: 3.2, seed: 5, closed: true });
+      } else if (d.kind === 'palm') {
+        cr.line([[x, y], [x + 8 * s, y - 150 * s]], { color: '#8A5A30', w: 8, seed: 1 });
+        for (const a of [-0.8, -0.2, 0.35, 0.9]) cr.shape([[x, y - 140 * s], [x + Math.cos(a) * 70 * s, y - 150 * s + Math.sin(a) * 20 * s], [x + Math.cos(a) * 20 * s, y - 120 * s]], { fill: '#3FA34D', stroke: PAL.darkgreen, w: 2.4, seed: a });
+      } else if (d.kind === 'moon') {
+        cr.shape(shapes.circle(x, y, 36 * s, 18), { fill: '#F6E7A8', stroke: '#C4A24A', w: 3, seed: 2 });
+        cr.shape(shapes.circle(x + 14 * s, y - 6 * s, 28 * s, 16), { fill: PAPERS.starlight ? '#E4E7F8' : PAL.paper, stroke: 'rgba(0,0,0,0)', w: 0, seed: 3, wash: 0 });
       }
     }
   };
@@ -682,6 +761,13 @@
       const d = p.def, cr = g.cr, c = g.ctx;
       const since = p.st.dropT != null ? sim.t - p.st.dropT : 9;
       const left = Math.max(0, (d.count || 0) - (p.st.n || 0));
+      if (d.kind === 'hive') {
+        const x = d.x * S, y = d.y * S;
+        cr.shape(shapes.ellipse(x, y, 34, 28, 14), { fill: '#E2B26E', stroke: PAL.darkbrown, w: 3, seed: 2 });
+        for (let i = -1; i <= 1; i++) cr.line([[x - 22, y + i * 10], [x + 22, y + i * 10]], { color: PAL.darkbrown, w: 2, seed: i + 3 });
+        cr.shape(shapes.ellipse(x + 26, y + 4, 10, 7, 8), { fill: '#3A3A3A', stroke: PAL.graphite, w: 2, seed: 6 });
+        return;
+      }
       if (d.kind === 'hen') {
         const hx = (p.st.hx != null ? p.st.hx : d.x1) * S, hy = d.y * S, face = p.st.face || 1;
         const bob = sim.running ? Math.abs(Math.sin(sim.t * 7)) * 3 : 0;
@@ -903,6 +989,48 @@
       for (let i = 0; i < 4; i++) cr.shape([[-w * 0.3 + i * w * 0.18, h * 0.5], [-w * 0.22 + i * w * 0.18, h * 0.36], [-w * 0.14 + i * w * 0.18, h * 0.5]], { fill: PAL.orange, stroke: '#9A4A0A', w: 2, seed: i + 8 });
       face(g, w * 0.02, -h * 0.3, 1.1, Object.assign({ mouth: 'teeth' }, o));
       if (!o.dead && Math.sin(g.t * 1.3) > 0.4) for (let i = 0; i < 4; i++) cr.shape(shapes.circle(-w * 0.55 - i * 26, -h * 0.18 + Math.sin(g.t * 9 + i) * 6, 12 + i * 4, 10), { fill: i % 2 ? PAL.yellow : PAL.orange, stroke: PAL.red, w: 2, seed: i + 12 });
+    },
+    bird(g, w, h, o) {
+      const cr = g.cr;
+      cr.shape(shapes.ellipse(0, h * 0.05, w * 0.42, h * 0.38, 18), { fill: '#3FA0D6', stroke: PAL.navy, w: 3.2, gap: 5, seed: 1 });
+      cr.shape([[-w * 0.5, 0], [-w * 0.95, -h * 0.15], [-w * 0.2, h * 0.12]], { fill: '#7EC8EA', stroke: PAL.navy, w: 2.6, seed: 2 });
+      cr.shape([[w * 0.5, 0], [w * 0.95, -h * 0.15], [w * 0.2, h * 0.12]], { fill: '#7EC8EA', stroke: PAL.navy, w: 2.6, seed: 3 });
+      cr.shape(shapes.circle(0, -h * 0.32, h * 0.22, 16), { fill: '#F4D35A', stroke: '#C49A20', w: 3, seed: 4 });
+      cr.shape([[w * 0.08, -h * 0.28], [w * 0.42, -h * 0.22], [w * 0.08, -h * 0.16]], { fill: PAL.orange, stroke: '#C46A10', w: 2, seed: 5 });
+      face(g, -h * 0.02, -h * 0.34, 0.7, Object.assign({ mouth: 'none' }, o));
+    },
+    foreman(g, w, h, o) {
+      const cr = g.cr;
+      cr.shape(shapes.rect(-w / 2, -h * 0.05, w, h * 0.55), { fill: '#E2B26E', stroke: PAL.darkbrown, w: 3.2, gap: 5, seed: 1 });
+      cr.shape(shapes.rect(-w * 0.55, -h * 0.42, w * 1.1, h * 0.28), { fill: PAL.yellow, stroke: '#C49A20', w: 3, seed: 2 });
+      cr.shape(shapes.rect(-w * 0.22, -h * 0.62, w * 0.44, h * 0.22), { fill: '#F0C878', stroke: PAL.darkbrown, w: 2.6, seed: 3 });
+      face(g, 0, -h * 0.28, 0.85, Object.assign({ mouth: 'teeth' }, o));
+    },
+    wolf(g, w, h, o) {
+      const cr = g.cr;
+      cr.shape(shapes.ellipse(0, h * 0.12, w * 0.4, h * 0.32, 16), { fill: '#8A9098', stroke: '#3E4450', w: 3.2, seed: 1 });
+      cr.shape([[-w * 0.28, -h * 0.05], [-w * 0.42, -h * 0.55], [-w * 0.05, -h * 0.2]], { fill: '#8A9098', stroke: '#3E4450', w: 2.6, seed: 2 });
+      cr.shape([[w * 0.28, -h * 0.05], [w * 0.42, -h * 0.55], [w * 0.05, -h * 0.2]], { fill: '#8A9098', stroke: '#3E4450', w: 2.6, seed: 3 });
+      cr.shape(shapes.ellipse(0, -h * 0.16, w * 0.28, h * 0.24, 14), { fill: '#A8B0B8', stroke: '#3E4450', w: 3, seed: 4 });
+      cr.shape([[-w * 0.08, -h * 0.05], [w * 0.08, -h * 0.05], [0, h * 0.08]], { fill: '#3E4450', stroke: '#3E4450', w: 1.5, seed: 5 });
+      face(g, 0, -h * 0.22, 0.75, Object.assign({ mouth: 'teeth' }, o));
+    },
+    crab(g, w, h, o) {
+      const cr = g.cr;
+      cr.shape(shapes.ellipse(0, h * 0.05, w * 0.4, h * 0.28, 16), { fill: '#E23B34', stroke: PAL.darkred, w: 3.2, gap: 4.5, seed: 1 });
+      for (const s of [-1, 1]) {
+        cr.line([[s * w * 0.3, 0], [s * w * 0.62, -h * 0.28], [s * w * 0.4, -h * 0.05]], { color: PAL.darkred, w: 5, seed: s + 2 });
+        cr.shape(shapes.circle(s * w * 0.62, -h * 0.32, 16, 10), { fill: PAL.red, stroke: PAL.darkred, w: 2.4, seed: s + 4 });
+      }
+      face(g, 0, -h * 0.02, 0.8, Object.assign({ mouth: 'teeth' }, o));
+      for (let i = 0; i < 3; i++) cr.line([[-w * 0.2 + i * w * 0.2, h * 0.28], [-w * 0.28 + i * w * 0.22, h * 0.48]], { color: PAL.darkred, w: 3, seed: i + 6 });
+    },
+    rainbow(g, w, h, o) {
+      const cr = g.cr, cols = [PAL.red, PAL.orange, PAL.yellow, PAL.green, PAL.blue, PAL.purple];
+      cr.shape(shapes.ellipse(0, h * 0.1, w * 0.46, h * 0.32, 18), { fill: PAL.green, stroke: PAL.darkgreen, w: 3, seed: 1 });
+      cols.forEach((col, i) => cr.shape(shapes.arc(0, -h * 0.05, w * 0.2 + i * 8, Math.PI, Math.PI * 2, 8), { fill: col, stroke: col, w: 2, seed: i + 2, wash: 0.3 }));
+      cr.shape(shapes.circle(0, -h * 0.28, h * 0.2, 14), { fill: '#7AE07A', stroke: PAL.darkgreen, w: 3, seed: 8 });
+      face(g, 0, -h * 0.3, 0.85, Object.assign({ mouth: 'teeth' }, o));
     }
   };
   R.boss = {
@@ -1038,6 +1166,59 @@
       }
     }
   }
+
+  const PORTAL_COLS = ['#E23B34', '#2E6BD6', '#3FA34D', '#E0A020', '#7A4FC0', '#F28A2E'];
+  R.portal = {
+    stat(g, p) {
+      const d = p.def, x = d.x * S, y = d.y * S, r = (p.r || 0.48) * S;
+      const col = PORTAL_COLS[(p.hue || 0) % PORTAL_COLS.length];
+      const cr = g.cr;
+      cr.shape(shapes.circle(x, y, r, 22), { fill: col, stroke: PAL.graphite, w: 3.2, gap: 5, seed: (p.hue || 0) + 1, wash: 0.25 });
+      cr.line(shapes.circle(x, y, r * 0.62, 18), { color: PAL.paper, w: 5, closed: true, seed: 3 });
+      const v = { right: [1, 0], left: [-1, 0], up: [0, -1], down: [0, 1] }[d.dir || 'right'];
+      const ax = x + v[0] * 4, ay = y + v[1] * 4;
+      cr.line([[ax - v[0] * 18 + v[1] * 10, ay - v[1] * 18 - v[0] * 10], [ax + v[0] * 20, ay + v[1] * 20], [ax - v[0] * 18 - v[1] * 10, ay - v[1] * 18 + v[0] * 10]], { color: PAL.paper, w: 4, seed: 5 });
+    },
+    live(g, p, sim) {
+      const d = p.def, x = d.x * S, y = d.y * S, r = (p.r || 0.48) * S;
+      const col = PORTAL_COLS[(p.hue || 0) % PORTAL_COLS.length];
+      const spin = sim.t * 1.4;
+      g.cr.line(shapes.arc(x, y, r * 0.78, spin, spin + 1.2, 8), { color: col, w: 4, seed: 8 });
+    }
+  };
+  R['grav-zone'] = {
+    stat(g, p) {
+      const d = p.def, x = d.x * S, y = d.y * S, w = d.w * S, h = d.h * S, c = g.ctx;
+      c.save();
+      c.fillStyle = d.scale < 0 ? 'rgba(180, 120, 220, 0.13)' : d.scale === 0 ? 'rgba(80, 160, 220, 0.12)' : 'rgba(120, 160, 230, 0.1)';
+      c.fillRect(x, y, w, h);
+      c.strokeStyle = 'rgba(60, 80, 150, 0.8)';
+      c.setLineDash([10, 8]); c.lineWidth = 3; c.strokeRect(x + 2, y + 2, w - 4, h - 4);
+      c.restore();
+      const label = d.scale === 0 ? '失重' : d.scale < 0 ? '向上掉' : '轻轻的';
+      g.cr.text(label, x + 14, y + 32, { size: 28, color: '#2C3E86', font: SKETCH, weight: 700 });
+    }
+  };
+  R['grav-flip'] = {
+    stat(g, p) {
+      if (p.def.x == null) return;
+      const x = p.def.x * S, y = p.def.y * S;
+      g.cr.line(shapes.circle(x, y, 18, 14), { color: PAL.purple, w: 3, closed: true, seed: 2 });
+      g.cr.text('上下', x, y + 1, { size: 16, color: PAL.purple, align: 'center', font: SKETCH, weight: 700 });
+    }
+  };
+  R.hazard = {
+    stat(g, p) {
+      const d = p.def, x = d.x * S, y = d.y * S, w = d.w * S, h = d.h * S;
+      const n = Math.max(1, Math.round(w / 22));
+      const down = d.dir === 'down';
+      for (let i = 0; i < n; i++) {
+        const px = x + w * (i + 0.5) / n;
+        const tip = down ? y + h : y, base = down ? y : y + h;
+        g.cr.shape([[px - 9, base], [px + 9, base], [px, tip]], { fill: '#D5D8DE', stroke: '#4E5560', w: 2.2, seed: i + 1 });
+      }
+    }
+  };
 
   function ghost(g, sols, alpha) {
     const c = g.ctx;

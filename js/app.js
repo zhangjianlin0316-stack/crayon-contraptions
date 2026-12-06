@@ -133,7 +133,9 @@
     const lv = st.level;
     $('#lvlEyebrow').textContent = `第 ${lv.world + 1} 世界：${st.world.name} · 第 ${lv.n} / ${LEVELS.length} 关`;
     $('#tagBoss').hidden = !lv.bossLevel;
-    $('#tagLive').hidden = !lv.live;
+    const guard = lv.goal && lv.goal.survive != null && !lv.live;
+    $('#tagLive').hidden = !lv.live && !guard;
+    $('#tagLive').textContent = lv.live ? '即时' : '守护';
     $('#lvlName').textContent = lv.name;
     const youLetters = new Set(lv.parts.filter(p => p.type === 'label' && p.you).map(p => p.text));
     const story = $('#lvlStory');
@@ -200,6 +202,14 @@
       bits.push(`<span class="${sim.lost >= lostOk ? 'bad' : ''}">掉落 ${sim.lost} / ${lostOk}</span>`);
     }
     if (lv.goal && lv.goal.stars) bits.push(`<span>星星 ${sim.starsGot} / ${lv.goal.stars}</span>`);
+    if (lv.goal && lv.goal.survive != null && st.mode === 'run') {
+      const g = lv.goal;
+      if (g.meet && sim._metT == null) bits.push('<span>先碰到一起</span>');
+      else {
+        const left = Math.max(0, g.survive - (sim.t - (sim._metT || 0)));
+        bits.push(`<span class="${left < 3 ? 'bad' : ''}">守住 ${left.toFixed(1)} 秒</span>`);
+      }
+    }
     if (live() && st.mode !== 'ready') {
       const left = Math.max(0, (lv.live.time || 45) - sim.t);
       bits.push(`<span class="${left < 6 ? 'bad' : ''}">${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}</span>`);
@@ -449,6 +459,9 @@
         case 'defeat': Audio.play('defeat'); confetti(e.x, e.y, 90); break;
         case 'chomp': Audio.play('chomp'); fxText('chomp!', e.x, e.y - 1.0, PAL.pink, 34, 700); break;
         case 'turbo': Audio.play('turbo'); fxText('TURBO!', e.x, e.y - 1.0, PAL.red, 34, 700); break;
+        case 'meet': Audio.play('deliver'); fxText('碰到啦！', e.x, e.y - 0.6, PAL.pink, 42, 900); break;
+        case 'flip': Audio.play('creak'); fxText('翻转！', e.x, e.y - 0.4, PAL.purple, 40, 800); break;
+        case 'whoosh': Audio.play('pop'); break;
         case 'win': {
           Audio.play('win');
           const [x, y] = partXY(e.part);
@@ -477,7 +490,7 @@
         <div class="stars" aria-label="${stars} / 3 颗星"><span class="${stars >= 1 ? 'on' : ''}">&#9733;</span><span class="${stars >= 2 ? 'on' : ''}">&#9733;</span><span class="${stars >= 3 ? 'on' : ''}">&#9733;</span></div>
         <p>${line}</p>
         ${bossLine}
-        ${lastLevel ? '<p>蜡笔龙也被打败了。100 个机关全部完成！</p>' : ''}
+        ${lastLevel ? `<p>彩虹巨龙也被打败了。${LEVELS.length} 个机关全部完成！</p>` : ''}
         <div class="row">
           ${lastLevel ? '<button class="chip primary" data-act="levels" type="button">全部关卡</button>' : '<button class="chip primary" data-act="next" type="button">下一关 &rarr;</button>'}
           <button class="chip" data-act="replay" type="button">${live() ? '再玩一次' : '再看一遍'}</button>
@@ -490,7 +503,8 @@
     lost: '掉进岩浆的太多了！重来，多接住一些。',
     stuck: '东西卡住了，还没够到目标。',
     time: '时间到了！重来，画得再早一点。',
-    car: '小车开进岩浆了！在它到之前把缺口补上。'
+    car: '小车开进岩浆了！在它到之前把缺口补上。',
+    hurt: '小动物受伤了。再护一次，把危险挡在外面。'
   };
   function showStalled() {
     st.stalledShown = true; st.mode = 'stalled'; st.fails++;
@@ -556,7 +570,7 @@
       <div class="howto">
         <div><span class="n">1</span><b>画</b><p>用蜡笔补上机关里缺的部分。每种颜色都有自己的物理：蓝色停住，橙色下落，绿色弹跳，后面还有更多。</p></div>
         <div><span class="n">2</span><b>按开始</b><p>每个零件按说明里的字母顺序动起来。即时关卡会自己启动，所以要边跑边画。</p></div>
-        <div><span class="n">3</span><b>再改改</b><p>没成功？倒回去，挪一挪线，再试一次。橡皮只擦掉它下面那一小段。每十关有一个首领。</p></div>
+        <div><span class="n">3</span><b>再改改</b><p>没成功？倒回去，挪一挪线，再试一次。橡皮只擦掉它下面那一小段。一共 15 个世界、150 关，每十关有一个首领。</p></div>
       </div>
       <p style="color:var(--muted)">按键：空格开始或倒回，1 到 7 选蜡笔，E 擦除，Z 撤销，H 看提示。</p>
       <div class="row"><button class="chip primary" data-act="play" type="button">开始画画</button></div>
@@ -565,7 +579,8 @@
   function showWorldIntro() {
     const w = st.world, t = w.crayon;
     const stick = TOOLS[t] ? `<div class="intro-stick"><span class="stick ${t}"></span></div>` : '';
-    const title = TOOLS[t] ? `新蜡笔：${TOOLS[t][0]}` : t === 'live' ? '快手画！' : t === 'mix' ? '混合上场！' : '整盒蜡笔！';
+    const TITLES = { live: '快手画！', mix: '混合上场！', all: '整盒蜡笔！', wind: '起风了！', crate: '积木时间！', paw: '小动物求救！', moon: '重力变了！', door: '彩虹门！' };
+    const title = TOOLS[t] ? `新蜡笔：${TOOLS[t][0]}` : (TITLES[t] || '新机关！');
     showOverlay(`<div class="panel card" role="dialog" aria-label="${w.name}">
       <p class="eyebrow">第 ${st.level.world + 1} 世界</p>
       <p class="verb" style="font-size:clamp(32px,5vw,52px);color:var(--navy)">${w.name}</p>

@@ -7,7 +7,7 @@ function run(level, strokes) {
   const s = new Sim(level, strokes.filter(x => x.at == null));
   s.quiet = true; s.start();
   const timed = strokes.filter(x => x.at != null).sort((a, b) => a.at - b.at);
-  const lim = level.live ? (level.live.time || 45) + 1 : 34;
+  const lim = level.timeout || (level.live ? (level.live.time || 45) + 1 : 34);
   while (s.t < lim && !s.won && !s.stalled) {
     while (timed.length && timed[0].at <= s.t) s.addStroke(timed.shift());
     s.step();
