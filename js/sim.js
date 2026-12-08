@@ -5,7 +5,7 @@
   'use strict';
   const CC = root.CC || (root.CC = {});
   const pl = root.planck;
-  const { World, Vec2, Box, Circle, Polygon, Chain, RevoluteJoint } = pl;
+  const { World, Vec2, Box, Circle, Polygon, Chain, RevoluteJoint, WeldJoint } = pl;
 
   const DT = 1 / 120;
   const W = 16, H = 9, FLOOR_Y = 8.7;
@@ -37,7 +37,9 @@
     puppy:    { r: 0.28, density: 1.0, friction: 0.72, restitution: 0.28 },
     kitten:   { r: 0.22, density: 0.7, friction: 0.68, restitution: 0.32 },
     chick:    { r: 0.18, density: 0.85, friction: 0.75, restitution: 0.22 },
-    bee:      { r: 0.14, density: 0.22, friction: 0.15, restitution: 0.05 }
+    bee:      { r: 0.14, density: 0.22, friction: 0.15, restitution: 0.05 },
+    pearl:    { r: 0.16, density: 0.4, friction: 0.45, restitution: 0.08 },
+    drop:     { r: 0.11, density: 0.35, friction: 0.15, restitution: 0.02 }
   };
 
   /* ---------- geometry helpers (shared with the UI and the generator) ---------- */
@@ -717,8 +719,10 @@
         userData: ud(p, 'sensor', {
           onTouch(sim2, other, s) {
             if (!isMover(other)) return;
-            if (other.getBody().__hazard) return;
+            const body = other.getBody();
+            if (body.__hazard || body.__bubble) return;
             const ou = other.getUserData() || {};
+            if (ou.part && ou.part.type === 'firefly') ou.part.st.caught = true;
             const acc = d.accept || 'ball';
             if (acc !== 'any' && (acc === 'ball' ? !ou.ball : ou.ball !== acc)) return;
             const bb = other.getBody();
@@ -1035,6 +1039,7 @@
             const q = b.getPosition();
             sim2.emit('ouch', { x: q.x, y: q.y - d.h / 2, hp: p.st.hp });
             if (p.st.hp <= 0) { p.st.dead = true; p.st.deadT = sim2.t; sim2.emit('defeat', { x: q.x, y: q.y }); sim2.win(p); }
+            else if (d.swallow) sim2.lose(ob, 'gulp');
           }
         })
       });
@@ -1151,6 +1156,146 @@
         p.hue = sim._portalHue[d.pair];
       } else p.hue = d.color;
       sim._portalList.push(p);
+    }
+  };
+
+  /* A bubble floats up. A crayon line or a needle pops it and drops whatever
+     it was carrying. The bubble itself never counts as a ball in a basket. */
+  PARTS.bubble = {
+    build(sim, p, d) {
+      const r = d.r || 0.58;
+      const lift = d.lift != null ? d.lift : -1.8;
+      const b = sim.world.createBody({
+        type: 'dynamic', position: Vec2(d.x, d.y),
+        linearDamping: 0.2, angularDamping: 3, bullet: true, gravityScale: lift
+      });
+      b.__g0 = lift;
+      b.__bubble = true;
+      b.createFixture(new Circle(r), {
+        density: d.density != null ? d.density : 0.28, friction: 0.02, restitution: 0.02,
+        userData: ud(p, 'solid', {
+          mat: 'bubble',
+          onTouch(sim2, other, s) {
+            if (s <= 0 || p.st.popped) return;
+            const ou = other.getUserData() || {};
+            if (!(ou.stroke || ou.needle)) return;
+            p.st.popped = true;
+            p.st.popT = sim2.t;
+            const q = b.getPosition();
+            sim2.emit('pop', { x: q.x, y: q.y });
+            sim2.later(() => {
+              for (const j of p.joints) sim2.world.destroyJoint(j);
+              p.joints.length = 0;
+              if (p.cargo) p.cargo.setAwake(true);
+              sim2.world.destroyBody(b);
+            });
+          }
+        })
+      });
+      p.bodies.push(b); p.r = r;
+      if (d.carry) {
+        const spec = BALLS[d.carry] || BALLS.pearl;
+        const cy = d.y + r + spec.r + 0.04;
+        const cargo = sim.world.createBody({
+          type: 'dynamic', position: Vec2(d.x, cy), bullet: true, linearDamping: 0.05, angularDamping: 0.4
+        });
+        const extra = { mat: 'ball', ball: d.carry };
+        if (d.tag) extra.tag = d.tag;
+        cargo.createFixture(new Circle(spec.r), {
+          density: spec.density, friction: spec.friction, restitution: spec.restitution,
+          userData: ud(p, 'solid', extra)
+        });
+        cargo.__part = p;
+        const j = sim.world.createJoint(new WeldJoint({}, b, cargo, b.getWorldCenter()));
+        p.joints.push(j);
+        p.bodies.push(cargo);
+        p.cargo = cargo;
+        p.cargoR = spec.r;
+        b.__cargo = cargo;
+      }
+    }
+  };
+
+  /* A pin that pops bubbles. Thin, so a child can see it. */
+  PARTS.needle = {
+    build(sim, p, d) {
+      const w = d.w || 0.7, h = d.h || 0.12;
+      const b = statBody(sim, d.x, d.y, d.angle || 0);
+      b.createFixture(new Box(w / 2, h / 2), {
+        userData: ud(p, 'solid', { mat: 'metal', needle: true })
+      });
+      p.bodies.push(b); p.w = w; p.h = h;
+    }
+  };
+
+  /* Honey. Anything that touches it is dragged until it leaves. */
+  PARTS.glue = {
+    build(sim, p, d) {
+      const b = statBody(sim, d.x + d.w / 2, d.y + d.h / 2, 0);
+      b.createFixture(new Box(d.w / 2, d.h / 2), {
+        friction: 1.8,
+        userData: ud(p, 'solid', {
+          mat: 'glue',
+          onTouch(sim2, other, s) {
+            const body = other.getBody();
+            if (!body.isDynamic()) return;
+            if (body.__damp0 == null) body.__damp0 = body.getLinearDamping();
+            body.__glue = Math.max(0, (body.__glue || 0) + s);
+            body.setLinearDamping(body.__glue > 0 ? (d.drag != null ? d.drag : 7) : body.__damp0);
+          }
+        })
+      });
+      p.bodies.push(b);
+    }
+  };
+
+  /* A kinematic water-wheel. Paddles push whatever falls onto them. */
+  PARTS.wheel = {
+    build(sim, p, d) {
+      const n = d.paddles || 4;
+      const L = d.r || 1.35;
+      const b = sim.world.createBody({
+        type: 'kinematic', position: Vec2(d.x, d.y), angularVelocity: d.speed || 1.3
+      });
+      for (let i = 0; i < n; i++) {
+        const a = i * Math.PI * 2 / n + (d.phase || 0);
+        b.createFixture(new Box(L / 2, 0.09, Vec2(Math.cos(a) * L / 2, Math.sin(a) * L / 2), a), {
+          friction: 0.9, restitution: 0.05,
+          userData: ud(p, 'solid', { mat: 'wood' })
+        });
+      }
+      b.createFixture(new Circle(0.22), { friction: 0.4, userData: ud(p, 'solid', { mat: 'metal' }) });
+      p.bodies.push(b); p.r = L;
+    },
+    update(sim, p) {
+      p.bodies[0].setAngularVelocity(p.def.speed || 1.3);
+    }
+  };
+
+  /* A little light that drifts on a path until something bumps it into a jar. */
+  PARTS.firefly = {
+    build(sim, p, d) {
+      const r = d.r || 0.26;
+      const b = sim.world.createBody({
+        type: 'dynamic', position: Vec2(d.x, d.y),
+        gravityScale: 0, linearDamping: 1.1, bullet: true
+      });
+      b.__g0 = 0;
+      b.createFixture(new Circle(r), {
+        density: 0.25, friction: 0.2, restitution: 0.55,
+        userData: ud(p, 'solid', { mat: 'bug', ball: 'firefly', tag: d.tag || 'firefly' })
+      });
+      p.bodies.push(b); p.r = r;
+    },
+    update(sim, p) {
+      if (p.st.caught) return;
+      const d = p.def, b = p.bodies[0];
+      const w = Math.PI * 2 / (d.period || 7);
+      const tx = d.x + Math.sin(sim.t * w + (d.phase || 0)) * (d.rx || 2.4);
+      const ty = d.y + Math.sin(sim.t * w * 2) * (d.ry || 0.15);
+      const q = b.getPosition();
+      const k = d.pull != null ? d.pull : 8;
+      b.applyForceToCenter(Vec2((tx - q.x) * k * b.getMass(), (ty - q.y) * k * b.getMass()), true);
     }
   };
 

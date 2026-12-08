@@ -22,7 +22,7 @@ console.log(`${out}  ${(Buffer.byteLength(html) / 1024).toFixed(1)} KB`);
 // GitHub Pages wants a whole document: same page plus the head the artifact
 // host would otherwise supply.
 const title = (html.match(/<title>[^<]*<\/title>/) || [''])[0];
-const desc = 'A Rube Goldberg puzzle game in crayon: 150 levels across 15 worlds, seven crayons with their own physics, live levels and a boss every tenth level.';
+const desc = 'A Rube Goldberg puzzle game in crayon: 200 levels across 20 worlds, seven crayons with their own physics, live levels and a boss every tenth level.';
 const icon = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 28 L8 17 L24 1 L31 8 L15 24 Z' fill='%23E23B34' stroke='%238E1F1A' stroke-width='1.5'/%3E%3Cpath d='M4 28 L8 17 L15 24 Z' fill='%23F4DDB0' stroke='%238E1F1A' stroke-width='1.5'/%3E%3C/svg%3E";
 const head = `<!doctype html>
 <html lang="en">

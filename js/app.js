@@ -87,7 +87,7 @@
     cr2.boil = boil;
     cr2.res = scale;
     c2.setTransform(scale, 0, 0, scale, 0, 0);
-    const g = { ctx: c2, cr: cr2, t: 0 };
+    const g = { ctx: c2, cr: cr2, t: 0, paper: paperKind };
     Draw.paper(g, paperKind);
     Draw.floor(g);
     for (const p of sim.parts) { const R = Draw.R[p.type]; if (R && R.stat) R.stat(g, p, sim); }
@@ -490,7 +490,7 @@
         <div class="stars" aria-label="${stars} / 3 颗星"><span class="${stars >= 1 ? 'on' : ''}">&#9733;</span><span class="${stars >= 2 ? 'on' : ''}">&#9733;</span><span class="${stars >= 3 ? 'on' : ''}">&#9733;</span></div>
         <p>${line}</p>
         ${bossLine}
-        ${lastLevel ? `<p>彩虹巨龙也被打败了。${LEVELS.length} 个机关全部完成！</p>` : ''}
+        ${lastLevel ? `<p>${LEVELS.length} 个机关全部完成！</p>` : ''}
         <div class="row">
           ${lastLevel ? '<button class="chip primary" data-act="levels" type="button">全部关卡</button>' : '<button class="chip primary" data-act="next" type="button">下一关 &rarr;</button>'}
           <button class="chip" data-act="replay" type="button">${live() ? '再玩一次' : '再看一遍'}</button>
@@ -570,7 +570,7 @@
       <div class="howto">
         <div><span class="n">1</span><b>画</b><p>用蜡笔补上机关里缺的部分。每种颜色都有自己的物理：蓝色停住，橙色下落，绿色弹跳，后面还有更多。</p></div>
         <div><span class="n">2</span><b>按开始</b><p>每个零件按说明里的字母顺序动起来。即时关卡会自己启动，所以要边跑边画。</p></div>
-        <div><span class="n">3</span><b>再改改</b><p>没成功？倒回去，挪一挪线，再试一次。橡皮只擦掉它下面那一小段。一共 15 个世界、150 关，每十关有一个首领。</p></div>
+        <div><span class="n">3</span><b>再改改</b><p>没成功？倒回去，挪一挪线，再试一次。橡皮只擦掉它下面那一小段。一共 20 个世界、200 关，每十关有一个首领。</p></div>
       </div>
       <p style="color:var(--muted)">按键：空格开始或倒回，1 到 7 选蜡笔，E 擦除，Z 撤销，H 看提示。</p>
       <div class="row"><button class="chip primary" data-act="play" type="button">开始画画</button></div>
@@ -579,7 +579,7 @@
   function showWorldIntro() {
     const w = st.world, t = w.crayon;
     const stick = TOOLS[t] ? `<div class="intro-stick"><span class="stick ${t}"></span></div>` : '';
-    const TITLES = { live: '快手画！', mix: '混合上场！', all: '整盒蜡笔！', wind: '起风了！', crate: '积木时间！', paw: '小动物求救！', moon: '重力变了！', door: '彩虹门！' };
+    const TITLES = { live: '快手画！', mix: '混合上场！', all: '整盒蜡笔！', wind: '起风了！', crate: '积木时间！', paw: '小动物求救！', moon: '重力变了！', door: '彩虹门！', bubble: '泡泡往上浮！', glue: '这里黏黏的！', gear: '齿轮转起来！', rain: '下雨了！', moth: '萤火虫出来了！' };
     const title = TOOLS[t] ? `新蜡笔：${TOOLS[t][0]}` : (TITLES[t] || '新机关！');
     showOverlay(`<div class="panel card" role="dialog" aria-label="${w.name}">
       <p class="eyebrow">第 ${st.level.world + 1} 世界</p>
@@ -598,7 +598,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (bg[boil]) ctx.drawImage(bg[boil], 0, 0); else { ctx.fillStyle = PAL.paper; ctx.fillRect(0, 0, cv.width, cv.height); }
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    const sim = st.sim, g = { ctx, cr, t: now / 1000 };
+    const sim = st.sim, g = { ctx, cr, t: now / 1000, paper: st.world.paper };
     for (const p of sim.parts) if (p.type === 'lava') Draw.R.lava.live(g, p, sim);
     Draw.strokes(g, sim, null, live() ? st.level.live.fade : 0);
     for (const p of sim.parts) { if (p.type === 'lava') continue; const R = Draw.R[p.type]; if (R && R.live) R.live(g, p, sim); }

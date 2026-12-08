@@ -156,5 +156,58 @@ r = run({ timeout: 4, parts: [
 ] }, [], 1.2, 0.4, s => pos(ball(s).bodies[0]) + ' slab' + s.parts[0].bodies[0].getPosition().x.toFixed(2));
 console.log('moving ice:', r.out.join(' '));
 expect('moving ice', r.out[0].includes('slab') && r.out[0] !== r.out[r.out.length - 1]);
+// bubble: a pin pops it and the pearl falls in; an empty sheet leaves the pearl on the ceiling
+r = run({ timeout: 10, parts: [
+  { type: 'block', x: 6.4, y: 0.2, w: 0.28, h: 5.2 },
+  { type: 'block', x: 9.0, y: 0.2, w: 0.28, h: 5.2 },
+  { type: 'bubble', x: 7.85, y: 7.5, carry: 'pearl' },
+  { type: 'cup', x: 7.85, y: F, w: 1.8, h: 0.75, accept: 'pearl' }
+] }, [{ kind: 'solid', pts: [[6.9, 3.3], [8.8, 3.3]] }], 8, 1, s => s.won ? 'won' : 't' + s.t.toFixed(1));
+console.log('bubble pin:', r.out.join(' '), 'won', r.s.won);
+expect('bubble pin', r.s.won);
+r = run({ timeout: 8, parts: [
+  { type: 'block', x: 6.4, y: 0.2, w: 0.28, h: 5.2 },
+  { type: 'block', x: 9.0, y: 0.2, w: 0.28, h: 5.2 },
+  { type: 'bubble', x: 7.85, y: 7.5, carry: 'pearl' },
+  { type: 'cup', x: 7.85, y: F, w: 1.8, h: 0.75, accept: 'pearl' }
+] }, [], 6, 1, s => s.failReason || 't');
+console.log('bubble empty:', 'won', r.s.won, 'fail', r.s.failReason);
+expect('bubble empty', !r.s.won);
+
+// honey stops a ball; a bridge over it still delivers
+r = run({ timeout: 8, parts: [
+  { type: 'plank', x1: 0.4, y1: 3, x2: 2.4, y2: 5.2, t: 0.18 },
+  { type: 'ball', style: 'marble', x: 1, y: 2.6, hold: 'start' },
+  { type: 'glue', x: 2.6, y: 5.4, w: 3, h: 1.2, drag: 8 }
+] }, [], 4, 0.5, s => pos(ball(s).bodies[0]));
+console.log('glue sticks:', r.out.join(' '));
+expect('glue sticks', ball(r.s).bodies[0].getPosition().x < 4.2);
+
+// a spinning wheel throws the ball to the right
+r = run({ timeout: 4, parts: [
+  { type: 'wheel', x: 7, y: 5.5, r: 1.25, speed: 2.2 },
+  { type: 'ball', style: 'rubber', x: 6.2, y: 2.4 }
+] }, [], 3, 0.5, s => pos(ball(s).bodies[0]));
+console.log('wheel fling:', r.out.join(' '));
+expect('wheel fling', ball(r.s).bodies[0].getPosition().x > 9);
+
+// firefly on its path meets a ball that was rolled up to wait
+r = run({ timeout: 10, goal: { meet: ['seeker', 'firefly'] }, parts: [
+  { type: 'plank', x1: 0.2, y1: 2.2, x2: 3.2, y2: 2.2, t: 0.2 },
+  { type: 'pusher', x: 0.75, y: 2.02, dir: 1, reach: 0.7, speed: 2.4, when: 'start' },
+  { type: 'ball', style: 'rubber', tag: 'seeker', x: 1.3, y: 1.96 },
+  { type: 'firefly', x: 8.2, y: 4.6, rx: 3, period: 5, pull: 14, r: 0.32 },
+  { type: 'block', x: 10.4, y: 4.3, w: 0.35, h: 1.2 }
+] }, [{ kind: 'solid', pts: [[3.3, 2.6], [9.6, 4.55]] }], 8, 1, s => s._met ? 'met' : 'no');
+console.log('firefly meet:', r.out.join(' '), 'won', r.s.won);
+expect('firefly meet', r.s.won);
+r = run({ timeout: 6, goal: { meet: ['seeker', 'firefly'] }, parts: [
+  { type: 'ball', style: 'rubber', tag: 'seeker', x: 1.3, y: 2 },
+  { type: 'plank', x1: 0.4, y1: 2.3, x2: 2.4, y2: 2.3, t: 0.16 },
+  { type: 'firefly', x: 8.2, y: 4.6, rx: 3, period: 5, pull: 14, r: 0.32 }
+] }, [], 4, 1, s => s.failReason || 'fly');
+console.log('firefly empty:', 'won', r.s.won);
+expect('firefly empty', !r.s.won);
+
 if (failed) { console.log(failed + ' check(s) failed'); process.exitCode = 1; }
 else console.log('new mechanics ok');
