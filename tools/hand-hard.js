@@ -639,7 +639,7 @@
     id: 'sea-154', name: '两颗一起',
     story: '两根管道、两颗珍珠。左边的针低一些，右边的针高一些。两颗都掉进贝壳才算。',
     tip: '画两笔。高度不用一样，每根针挡住自己那颗泡泡就行。',
-    ink: 14, par: [5, 10], goal: { need: 2 },
+    ink: 14, par: [5, 10], goal: { need: 2, of: 2 },
     parts: shaft(5.2, 6).concat(shaft(10.8, 6), [
       { type: 'bubble', x: 5.2, y: 7.3, carry: 'pearl', label: 'A' }, pearl(5.2),
       { type: 'bubble', x: 10.8, y: 7.3, carry: 'pearl' }, pearl(10.8)
@@ -673,7 +673,7 @@
     id: 'sea-157', name: '一高一低',
     story: '左边的红区在上面，针要低；右边的红区在下面，针要高。两颗珍珠都要落到贝壳里。',
     tip: '先看每根管道的红区在哪，针就画在没有红色的那一截。',
-    ink: 14, par: [5, 10], goal: { need: 2 },
+    ink: 14, par: [5, 10], goal: { need: 2, of: 2 },
     parts: shaft(5.2, 6.2).concat(shaft(10.8, 6.4), [
       { type: 'nodraw', x: 4.0, y: 1.6, w: 2.5, h: 2.2 },
       { type: 'bubble', x: 5.2, y: 7.3, carry: 'pearl', label: 'A' }, pearl(5.2),
@@ -689,7 +689,7 @@
     id: 'sea-158', name: '一斜一短',
     story: '左边要一根斜针，右边只留一条窄缝，针必须又短又正。两颗珍珠都要回家。',
     tip: '两笔不一样。左边斜着挡，右边只画缝里面那一小段。',
-    ink: 14, par: [5, 10], goal: { need: 2 },
+    ink: 14, par: [5, 10], goal: { need: 2, of: 2 },
     parts: shaft(5, 6.2).concat(shaft(11, 6.2), [
       { type: 'bubble', x: 5, y: 7.3, carry: 'pearl', label: 'A' }, pearl(5),
       { type: 'nodraw', x: 9.2, y: 2.5, w: 1.3, h: 1.5 },
@@ -705,7 +705,7 @@
     id: 'sea-159', name: '斜的和窄缝',
     story: '左边要一根斜针。右边的红区把窗口挤得很窄，而且只能画在上面。两颗珍珠都要落到贝壳里。',
     tip: '两笔不一样。右边的针又短又高，伸进红框就画不了。',
-    ink: 14, par: [5, 10], goal: { need: 2 },
+    ink: 14, par: [5, 10], goal: { need: 2, of: 2 },
     parts: shaft(5, 6.2).concat(shaft(11, 6.6), [
       { type: 'bubble', x: 5, y: 7.3, carry: 'pearl', label: 'A' }, pearl(5),
       { type: 'nodraw', x: 9.7, y: 3.6, w: 2.6, h: 2.8 },
