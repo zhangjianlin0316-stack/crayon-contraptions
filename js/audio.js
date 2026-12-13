@@ -1,5 +1,7 @@
 /* Crayon Contraptions — synthesized sound. Nothing is loaded; every noise is
-   built from oscillators and a noise buffer. Starts on the first tap. */
+   built from oscillators and a noise buffer. Sound and music start on the
+   first tap. The background tune is the same kind of synthesis, kept quieter
+   than the effects. */
 (function (root) {
   'use strict';
   const CC = root.CC;
@@ -70,11 +72,89 @@
     nope() { tone('square', 220, 180, 0.08, 0.06); }
   };
 
+  /* A short pentatonic loop. Each note has its own envelope, so repeating the
+     pattern does not cut a waveform. 96 bpm, 8 bars. */
+  const BPM = 96, BEAT = 60 / BPM, LOOP = 32, MUSIC_GAIN = 0.42;
+  const MELODY = [
+    [0, 64, 1], [1, 67, 1], [2, 69, 1], [3, 67, 1],
+    [4, 64, 1], [5, 62, 1], [6, 60, 2],
+    [8, 67, 1], [9, 69, 1], [10, 72, 1], [11, 69, 1],
+    [12, 67, 1], [13, 64, 1], [14, 62, 2],
+    [16, 60, 1], [17, 64, 1], [18, 67, 1], [19, 69, 1],
+    [20, 67, 1], [21, 64, 1], [22, 62, 1], [23, 60, 1],
+    [24, 64, 1], [25, 67, 1], [26, 69, 2],
+    [28, 67, 1], [29, 64, 1], [30, 62, 1], [31, 60, 1]
+  ];
+  const BASS = [
+    [0, 48, 4], [4, 43, 4], [8, 45, 4], [12, 43, 4],
+    [16, 48, 4], [20, 52, 4], [24, 45, 4], [28, 43, 4]
+  ];
+  let music = null;
+
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function voice(t, f, dur, vol, type) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.09, dur));
+    o.connect(g); g.connect(music.g);
+    o.start(t); o.stop(t + dur + 0.08);
+  }
+  function musicNote(t, midi, beats, vol, type, warm) {
+    const dur = beats * BEAT * 0.92, f = midiHz(midi);
+    voice(t, f, dur, vol, type);
+    if (warm) voice(t, f * Math.pow(2, 7 / 1200), dur, vol * 0.32, 'sine');
+  }
+  function pump() {
+    if (!music || !music.on || !ac) return;
+    const horizon = ac.currentTime + 0.45;
+    if (music.next < ac.currentTime) music.next = ac.currentTime + 0.03;
+    while (music.next < horizon) {
+      const b = music.beat % LOOP;
+      for (let i = 0; i < MELODY.length; i++) if (MELODY[i][0] === b) musicNote(music.next, MELODY[i][1], MELODY[i][2], 0.1, 'triangle', true);
+      for (let i = 0; i < BASS.length; i++) if (BASS[i][0] === b) musicNote(music.next, BASS[i][1], BASS[i][2], 0.055, 'sine', false);
+      music.beat++;
+      music.next += BEAT;
+    }
+  }
+  function startMusic() {
+    if (!ac || muted || (root.document && root.document.hidden)) return;
+    if (music && music.on) return;
+    if (!music) {
+      const g = ac.createGain(), f = ac.createBiquadFilter();
+      g.gain.value = 0.0001;
+      f.type = 'lowpass'; f.frequency.value = 1500; f.Q.value = 0.35;
+      g.connect(f); f.connect(master);
+      music = { g: g, on: false, timer: 0, beat: 0, next: 0 };
+    }
+    music.on = true;
+    music.beat = 0;
+    music.next = ac.currentTime + 0.15;
+    music.g.gain.setTargetAtTime(MUSIC_GAIN, ac.currentTime, 0.18);
+    clearInterval(music.timer);
+    music.timer = setInterval(pump, 90);
+    pump();
+  }
+  function pauseMusic() {
+    if (!music || !music.on) return;
+    music.on = false;
+    clearInterval(music.timer);
+    music.timer = 0;
+    if (ac) music.g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.06);
+  }
+
   const Audio = {
-    unlock() { return init(); },
+    unlock() { const ok = init(); if (ok) startMusic(); return ok; },
     play(name, e) { if (!ac || muted || !SFX[name]) return; try { SFX[name](e || {}); } catch (err) { /* sound is optional */ } },
     get muted() { return muted; },
-    setMuted(m) { muted = !!m; if (master) master.gain.setTargetAtTime(muted ? 0 : 0.7, now(), 0.02); if (muted) { this.scribble(0); this.fan(false); } },
+    setMuted(m) {
+      muted = !!m;
+      if (master) master.gain.setTargetAtTime(muted ? 0 : 0.7, now(), 0.02);
+      if (muted) { this.scribble(0); this.fan(false); pauseMusic(); }
+      else startMusic();
+    },
     /* Continuous crayon-on-paper scratch; level 0..1 follows pointer speed. */
     scribble(level) {
       if (!ac || muted) return;
@@ -101,4 +181,13 @@
     }
   };
   CC.Audio = Audio;
+
+  /* Browsers block audio until a gesture. The first click or touch starts
+     the tune; hiding the tab pauses it so it does not keep playing. */
+  root.addEventListener('pointerdown', function () { Audio.unlock(); }, { passive: true });
+  root.addEventListener('touchstart', function () { Audio.unlock(); }, { passive: true });
+  root.document.addEventListener('visibilitychange', function () {
+    if (root.document.hidden) pauseMusic();
+    else if (!muted) startMusic();
+  });
 })(window);
