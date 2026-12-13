@@ -9,6 +9,8 @@
   const F = 8.7;
 
   function put(lv) {
+    const num = +String(lv.id).split('-').pop();
+    if (!(num >= 151)) return;
     const i = L.findIndex(function (x) { return x.id === lv.id; });
     if (i < 0) throw new Error('no level to replace: ' + lv.id);
     L[i] = lv;
@@ -700,16 +702,21 @@
     ]
   });
   sea({
-    id: 'sea-159', name: '又短又高',
-    story: '下面一整块是红区，左右还有两道红框。针又要高、又要短，正好卡在上面那条缝里。',
-    tip: '先找到没有红色的那一小块，再画一根很短的针。',
-    parts: shaft(8, 6.6).concat([
-      { type: 'nodraw', x: 6.7, y: 3.6, w: 2.6, h: 2.8 },
-      { type: 'nodraw', x: 5.5, y: 1.8, w: 1.5, h: 1.6 },
-      { type: 'nodraw', x: 9.0, y: 1.8, w: 1.5, h: 1.6 },
-      { type: 'bubble', x: 8, y: 7.4, carry: 'pearl', label: 'A' }, pearl(8)
+    id: 'sea-159', name: '斜的和窄缝',
+    story: '左边要一根斜针。右边的红区把窗口挤得很窄，而且只能画在上面。两颗珍珠都要落到贝壳里。',
+    tip: '两笔不一样。右边的针又短又高，伸进红框就画不了。',
+    ink: 14, par: [5, 10], goal: { need: 2 },
+    parts: shaft(5, 6.2).concat(shaft(11, 6.6), [
+      { type: 'bubble', x: 5, y: 7.3, carry: 'pearl', label: 'A' }, pearl(5),
+      { type: 'nodraw', x: 9.7, y: 3.6, w: 2.6, h: 2.8 },
+      { type: 'nodraw', x: 8.5, y: 1.8, w: 1.5, h: 1.6 },
+      { type: 'nodraw', x: 12.0, y: 1.8, w: 1.5, h: 1.6 },
+      { type: 'bubble', x: 11, y: 7.4, carry: 'pearl' }, pearl(11)
     ]),
-    solution: [{ kind: 'solid', pts: [[7.25, 2.7], [8.75, 2.7]] }]
+    solution: [
+      { kind: 'solid', pts: [[3.9, 2.3], [6.1, 4.3]] },
+      { kind: 'solid', pts: [[10.25, 2.7], [11.75, 2.7]] }
+    ]
   });
   put(base({
     id: 'sea-160', name: '泡泡鲸', verb: '喷水啦！', boss: '泡泡鲸',
@@ -1266,21 +1273,21 @@
   }));
 
   put(base({
-    id: 'night-193', name: '挡板下是岩浆', verb: '停住了！',
-    story: '还是要自己画路和挡板，可路的下面是岩浆。球要停在萤火虫 (C) 的高度，不能冲出路掉下去。',
-    tip: '挡板要对着路的尽头。太陡的话，球会跳进岩浆。',
-    timeout: 12, crayons: ['solid'], ink: 16, par: [8, 13],
-    goal: { meet: ['seeker', 'firefly'] },
+    id: 'night-193', name: '左右夜蜂', verb: '两边都挡住了！',
+    story: '萤火虫先别管。蜜蜂从左右两边飞向中间的小狗。一边画一堵墙，守够 5 秒。',
+    tip: '两堵墙都要碰到地面。只挡一边，另一边的蜜蜂还是会过来。',
+    timeout: 12, crayons: ['solid'], ink: 16, par: [6, 12],
+    goal: { survive: 5, protect: 'puppy' },
     parts: [
-      { type: 'plank', x1: 0.2, y1: 2.2, x2: 3.2, y2: 2.2, t: 0.2 },
-      { type: 'pusher', x: 0.75, y: 2.02, dir: 1, reach: 0.7, speed: 2.2, when: 'start', label: 'A' },
-      { type: 'ball', style: 'rubber', tag: 'seeker', x: 1.3, y: 1.96, label: 'B' },
-      { type: 'firefly', x: 8.2, y: 4.6, rx: 2.6, ry: 0, period: 6, pull: 14, r: 0.34, label: 'C' },
-      { type: 'lava', x: 3.4, y: 8.35, w: 8, h: 0.4 }
+      { type: 'ball', style: 'puppy', tag: 'puppy', protect: true, x: 8, y: F - 0.28, label: 'A' },
+      { type: 'dispenser', kind: 'hive', x: 1.4, y: 8.15, every: 1.1, count: 4, first: 0.3, style: 'bee', v: [3.5, 0] },
+      { type: 'dispenser', kind: 'hive', x: 14.6, y: 8.15, every: 1.1, count: 4, first: 0.5, style: 'bee', v: [-3.5, 0] },
+      { type: 'firefly', x: 8, y: 2.2, rx: 1.6, ry: 0.2, period: 6, pull: 8, r: 0.22 },
+      { type: 'deco', kind: 'moon', x: 14.5, y: 1.3, s: 0.7 }
     ],
     solution: [
-      { kind: 'solid', pts: [[3.3, 2.6], [8.8, 4.5]] },
-      { kind: 'solid', pts: [[9.3, 3.6], [9.3, 5.2]] }
+      { kind: 'solid', pts: [[4.2, 6.6], [4.2, 8.65]] },
+      { kind: 'solid', pts: [[11.8, 6.6], [11.8, 8.65]] }
     ]
   }));
 

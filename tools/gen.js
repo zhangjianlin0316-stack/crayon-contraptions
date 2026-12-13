@@ -75,6 +75,8 @@ function finish() {
   for (const s of slots) {
     const lv = out[s.n - 1];
     if (!lv) continue;
+    /* Named rebuilds must leave every other shipped level byte-for-byte. */
+    if (only.length && !only.includes(s.n)) continue;
     Object.assign(lv, { n: s.n, world: s.world, id: lv.id || 'L' + s.n });
     if (s.name) lv.name = s.name;
     if (s.boss) lv.bossLevel = true;
