@@ -31,7 +31,7 @@ const args = process.argv.slice(2), force = args.includes('--force'), only = arg
 fs.mkdirSync(CACHE, { recursive: true });
 
 const load = require('../test/load');
-const HAND = load(['tools/hand.js', 'tools/hand-new.js', 'tools/hand-next.js']).HAND;
+const HAND = load(['tools/hand.js', 'tools/hand-new.js', 'tools/hand-next.js', 'tools/hand-hard.js']).HAND;
 let prior = [];
 try { prior = load(['js/levels.js']).LEVELS || []; } catch (e) { prior = []; }
 
@@ -42,17 +42,17 @@ const keyOf = s => crypto.createHash('md5').update(JSON.stringify(s) + srcHash).
 const out = new Array(slots.length);
 const todo = [];
 for (const s of slots) {
-  if (s.hand) {
-    const h = HAND.find(l => l.id === s.hand);
-    if (!h) throw new Error('missing hand level ' + s.hand);
-    out[s.n - 1] = JSON.parse(JSON.stringify(h));
-    continue;
-  }
   /* Rebuilding every old level just because the sim changed would rewrite
      levels that are already shipped. When the caller names specific levels,
      keep the rest exactly as they are in js/levels.js. */
   if (!force && only.length && !only.includes(s.n) && prior[s.n - 1]) {
     out[s.n - 1] = JSON.parse(JSON.stringify(prior[s.n - 1]));
+    continue;
+  }
+  if (s.hand) {
+    const h = HAND.find(l => l.id === s.hand);
+    if (!h) throw new Error('missing hand level ' + s.hand);
+    out[s.n - 1] = JSON.parse(JSON.stringify(h));
     continue;
   }
   const file = path.join(CACHE, `L${String(s.n).padStart(3, '0')}.json`);
